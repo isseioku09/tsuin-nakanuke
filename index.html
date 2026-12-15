@@ -442,7 +442,13 @@ function calc(st){
 }
 
 // ---------- 描画 ----------
-function upd(){saveDraft();renderRows();renderRes();renderTop();}
+// 時刻・内容の入力中（スマホの時刻ピッカーが開いている間）は行を作り直さず数値だけ更新する。作り直すと入力欄が消えてピッカーが閉じてしまう
+let rowsDirty=false;
+function rowsEditing(){const a=document.activeElement;return !!(a&&a.matches&&a.matches('input[type=time],input[type=text]')&&$('rows').contains(a));}
+function upd(force){saveDraft();renderRes();renderTop();if(!force&&rowsEditing()){rowsDirty=true;patchRows();}else{rowsDirty=false;renderRows();}}
+function patchRows(){const r=calc(S);[...$('rows').querySelectorAll('.act')].forEach((el,i)=>{const c=r.rows[i];if(!c)return;const d=el.querySelector('.dur');if(d){d.textContent=c.min==null?'':(c.err?'確認':c.min+'分');d.style.color=c.err?'var(--err)':'';}});}
+$('rows').addEventListener('focusout',()=>{setTimeout(()=>{if(rowsDirty&&!rowsEditing()){rowsDirty=false;renderRows();}},200);});
+document.addEventListener('pointerdown',e=>{if(rowsDirty&&!$('rows').contains(e.target)){rowsDirty=false;renderRows();}},true);
 function fillHead(){$("date").value=S.date||today();$("user").value=S.user||"";$("dest").value=S.dest||"";$("memo").value=S.memo||"";
   $("userLab").textContent=C.surnameOnly?"利用者（苗字のみ）":"利用者";$("user").placeholder=C.surnameOnly?"例：山本 様（苗字だけ）":"○○ 様";
   $("destList").innerHTML=(C.dests||[]).map(d=>`<option value="${esc(d)}">`).join('');}
@@ -454,12 +460,12 @@ function renderRows(){
     return `<div class="act ${x.k}">
       <div class="t1"><span class="no">${i+1}</span><input type="text" value="${esc(x.n)}" placeholder="内容" maxlength="60" list="nameList" onchange="S.rows[${i}].n=this.value;upd()"><span class="dur" style="${bad?'color:var(--err)':''}">${c.min==null?'':(bad?'確認':c.min+'分')}</span></div>
       <div class="t2">
-        <div class="tcell"><div class="ti"><input type="time" value="${esc(x.s)}" onchange="S.rows[${i}].s=this.value;upd()"><button class="now" onclick="S.rows[${i}].s=nowHM();upd()">今</button></div></div>
-        <div class="tcell"><div class="ti"><input type="time" value="${esc(x.e)}" onchange="S.rows[${i}].e=this.value;upd()"><button class="now" onclick="S.rows[${i}].e=nowHM();upd()">今</button></div></div>
+        <div class="tcell"><div class="ti"><input type="time" value="${esc(x.s)}" onchange="S.rows[${i}].s=this.value;upd()"><button class="now" onclick="S.rows[${i}].s=nowHM();upd(true)">今</button></div></div>
+        <div class="tcell"><div class="ti"><input type="time" value="${esc(x.e)}" onchange="S.rows[${i}].e=this.value;upd()"><button class="now" onclick="S.rows[${i}].e=nowHM();upd(true)">今</button></div></div>
       </div>
       ${c.gapMin>0?`<div class="cont">⚠ 前の行の終了（${esc(S.rows[i-1].e)}）から${c.gapMin}分あいています</div>`:''}
       <div class="t3">
-        <span class="seg2"><button class="${x.k==='care'?'on care':''}" onclick="S.rows[${i}].k='care';upd()">算定</button><button class="${x.k==='out'?'on out':''}" onclick="S.rows[${i}].k='out';upd()">保険外</button></span>
+        <span class="seg2"><button class="${x.k==='care'?'on care':''}" onclick="S.rows[${i}].k='care';upd(true)">算定</button><button class="${x.k==='out'?'on out':''}" onclick="S.rows[${i}].k='out';upd(true)">保険外</button></span>
         <label class="chk2"><input type="checkbox" ${x.h?'checked':''} onchange="S.rows[${i}].h=this.checked;upd()">院内</label>
         ${i>0?`<button class="del" onclick="moveRow(${i},-1)" title="上へ">↑</button>`:''}${i<S.rows.length-1?`<button class="del" style="margin-left:0" onclick="moveRow(${i},1)" title="下へ">↓</button>`:''}
         <button class="del" style="${i>0||i<S.rows.length-1?'margin-left:0':''}" onclick="delRow(${i})">削除</button>
@@ -508,13 +514,13 @@ function openSheet(){const b=$('sheetBody');
 function closeSheet(){$('sheet').classList.remove('on');}
 function pick(p){const now=nowHM();const last=S.rows[S.rows.length-1];
   if(last&&!last.e)last.e=now;
-  const r=newRow(p);r.s=(last&&last.e)?last.e:now;S.rows.push(r);closeSheet();upd();toast(`${r.s} ${r.n}`);
+  const r=newRow(p);r.s=(last&&last.e)?last.e:now;S.rows.push(r);closeSheet();upd(true);toast(`${r.s} ${r.n}`);
   setTimeout(()=>{const el=$('rows').lastElementChild;if(el&&el.scrollIntoView)el.scrollIntoView({block:'center',behavior:'smooth'});},50);}
-function finishLast(){const last=S.rows[S.rows.length-1];if(!last)return;if(!last.e)last.e=nowHM();upd();toast(`${last.e} 終了`);}
-function addRow(){const last=S.rows[S.rows.length-1];const r=newRow({n:'',k:'care'});r.s=last?last.e:'';S.rows.push(r);upd();}
-function delRow(i){S.rows.splice(i,1);upd();}
-function moveRow(i,d){const j=i+d;if(j<0||j>=S.rows.length)return;[S.rows[i],S.rows[j]]=[S.rows[j],S.rows[i]];upd();}
-function clearAll(){if(!confirm('入力中の記録をすべて消します。よろしいですか？'))return;const d=freshState();d.user=S.user;d.dest=S.dest;S=d;fillHead();upd();}
+function finishLast(){const last=S.rows[S.rows.length-1];if(!last)return;if(!last.e)last.e=nowHM();upd(true);toast(`${last.e} 終了`);}
+function addRow(){const last=S.rows[S.rows.length-1];const r=newRow({n:'',k:'care'});r.s=last?last.e:'';S.rows.push(r);upd(true);}
+function delRow(i){S.rows.splice(i,1);upd(true);}
+function moveRow(i,d){const j=i+d;if(j<0||j>=S.rows.length)return;[S.rows[i],S.rows[j]]=[S.rows[j],S.rows[i]];upd(true);}
+function clearAll(){if(!confirm('入力中の記録をすべて消します。よろしいですか？'))return;const d=freshState();d.user=S.user;d.dest=S.dest;S=d;fillHead();upd(true);}
 
 // ---------- 報告文（事業所用ページがそのまま読み取れる形式） ----------
 function reportText(st,helper){
@@ -547,11 +553,11 @@ function saveRecord(){const r=calc(S);
   const rec=sanitizeRec({id:S.editId||(Date.now()+''+Math.floor(Math.random()*1000)),date:S.date||today(),user:S.user||'',dest:S.dest||'',helper:C.helper||'',rows:S.rows,memo:S.memo||'',savedAt:new Date().toISOString()});
   const idx=R.findIndex(x=>x.id===rec.id);if(idx>=0)R[idx]=rec;else R.push(rec);saveRecs();
   toast(idx>=0?'記録を更新しました':'保存しました');
-  S=freshState();fillHead();upd();renderHist();goTab('hist');
+  S=freshState();fillHead();upd(true);renderHist();goTab('hist');
 }
 function loadRecord(id){const rec=R.find(x=>x.id===id);if(!rec)return;
   S={date:rec.date,user:rec.user,dest:rec.dest||'',rows:rec.rows.map(x=>({...x})),memo:rec.memo,editId:rec.id};
-  fillHead();upd();goTab('calc');window.scrollTo(0,0);toast('記録を読み込みました（保存で上書き）');}
+  fillHead();upd(true);goTab('calc');window.scrollTo(0,0);toast('記録を読み込みました（保存で上書き）');}
 function delRecord(id){const rec=R.find(x=>x.id===id);if(!rec)return;
   if(!confirm(`${fmtDate(rec.date)} ${rec.user||''} の記録を削除しますか？`))return;R=R.filter(x=>x.id!==id);saveRecs();renderHist();toast('削除しました');}
 function monthOf(d){return (d||'').slice(0,7);}
@@ -603,7 +609,7 @@ function showLock(){if(!C.pinHash)return;$('lock').style.display='block';$('lock
 async function unlock(){const v=$('lockPin').value;if(v.length!==4)return;const h=await hashPin(v);
   if(h===C.pinHash){$('lock').style.display='none';$('lockPin').value='';}else{$('lockMsg').textContent='PINが違います';$('lockPin').value='';}}
 function forgotPin(){if(!confirm('PINを忘れた場合、保存した記録をすべて削除してロックを解除します。よろしいですか？'))return;if(!confirm('本当に削除しますか？'))return;
-  R=[];saveRecs();C.pinHash='';saveCfg();S=freshState();fillHead();upd();renderHist();renderPin();$('lock').style.display='none';toast('記録を削除しロックを解除しました');}
+  R=[];saveRecs();C.pinHash='';saveCfg();S=freshState();fillHead();upd(true);renderHist();renderPin();$('lock').style.display='none';toast('記録を削除しロックを解除しました');}
 function renderPin(){const w=$('pinBox');if(!w)return;
   if(C.pinHash){w.innerHTML=`<div class="row"><span class="badge ok">設定済み</span></div><div class="row"><input type="password" id="pinCur" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="現在のPIN" autocomplete="off" style="max-width:160px"><button class="btn o s" onclick="pinOff()">ロックを解除する</button></div>`;}
   else{w.innerHTML=`<div class="row"><input type="password" id="pinNew" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="新しいPIN 4桁" autocomplete="off"><input type="password" id="pinNew2" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="もう一度" autocomplete="off"></div><button class="btn p s w" onclick="pinOn()">PINロックを設定する</button>`;}}
@@ -629,7 +635,7 @@ function init(){
   $('setSur').checked=!!C.surnameOnly;$('setKeep').value=String(+C.keepDays||0);purgeOld(false);renderPin();showLock();
   $('hsub').textContent=C.helper?C.helper+' さん':'';
   $('setHelper').addEventListener('input',()=>{$('hsub').textContent=C.helper?C.helper+' さん':'';});
-  fillHead();upd();renderHist();
+  fillHead();upd(true);renderHist();
   if('serviceWorker' in navigator&&/^https:/.test(location.href)){navigator.serviceWorker.register('sw.js').catch(()=>{});}
 }
 init();
