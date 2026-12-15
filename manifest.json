@@ -1,0 +1,15 @@
+{
+  "name": "通院介助 中抜け計算",
+  "short_name": "中抜け計算",
+  "description": "訪問介護の通院介助で中抜け時間を引いた算定時間と身体介護区分を計算",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f2f5f4",
+  "theme_color": "#0f766e",
+  "lang": "ja",
+  "icons": [
+    { "src": "icon-180.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

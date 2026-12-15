@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>通院介助 中抜け計算</title>
+<meta name="description" content="訪問介護の通院介助を行動ごとに記録し、介護保険算定時間・保険外時間（中抜け）と身体介護の区分を自動計算します。">
+<meta name="theme-color" content="#0f766e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="中抜け計算">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f766e'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%23fff' stroke-width='5'/%3E%3Cpath d='M32 18v14l9 6' fill='none' stroke='%23fff' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.json">
+<style>
+:root{--p:#0f766e;--pl:#ccfbf1;--bg:#f2f5f4;--card:#fff;--tx:#1f2937;--mut:#6b7280;--bd:#e3e8e6;--warn:#b45309;--warnbg:#fff7e6;--err:#b91c1c;--errbg:#fef2f2;--ok:#047857;--okbg:#ecfdf5;--gap:#f59e0b;--gapbg:#fff4de}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--tx);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",Meiryo,sans-serif;font-size:16px;line-height:1.5;-webkit-text-size-adjust:100%}
+header{background:var(--p);color:#fff;padding-top:env(safe-area-inset-top);position:sticky;top:0;z-index:10}
+.hin{max-width:560px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;height:50px;padding:0 14px}
+h1{font-size:17px;margin:0;font-weight:700;letter-spacing:.02em}
+.hsub{font-size:12px;opacity:.85}
+main{max-width:560px;margin:0 auto;padding:12px 12px 96px}
+.tab{display:none}.tab.on{display:block}
+.card{background:var(--card);border-radius:14px;padding:14px;margin-bottom:12px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.card h2{font-size:15px;margin:0 0 10px;color:var(--p);display:flex;align-items:center;justify-content:space-between}
+.row{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.row:last-child{margin-bottom:0}
+label.l{font-size:13px;color:var(--mut);display:block;margin-bottom:3px}
+input[type=text],input[type=date],input[type=time],input[type=number],input[type=password],select,textarea{width:100%;font-size:16px;padding:10px 10px;border:1.5px solid var(--bd);border-radius:10px;background:#fff;color:var(--tx);font-family:inherit;-webkit-appearance:none;appearance:none;min-height:46px}
+input[type=time]{font-variant-numeric:tabular-nums;font-size:18px;text-align:center}
+textarea{min-height:60px;resize:vertical}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--p);border-color:var(--p)}
+.btn{min-height:46px;border-radius:11px;font-size:16px;font-weight:700;border:0;padding:0 14px;cursor:pointer;font-family:inherit;display:inline-flex;align-items:center;justify-content:center;gap:6px;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.btn:active{transform:scale(.98)}
+.btn.p{background:var(--p);color:#fff}
+.btn.o{background:#fff;border:1.5px solid var(--p);color:var(--p)}
+.btn.g{background:#eef2f1;color:var(--tx)}
+.btn.d{background:#fff;border:1.5px solid #fca5a5;color:var(--err)}
+.btn.s{min-height:38px;font-size:14px;padding:0 12px;border-radius:9px}
+.btn.w{width:100%}
+.btn.big{min-height:60px;font-size:18px}
+.btn[disabled]{opacity:.45;pointer-events:none}
+.now{min-height:46px;min-width:46px;border-radius:10px;border:1.5px solid var(--p);background:var(--pl);color:var(--p);font-weight:700;font-size:14px;cursor:pointer;font-family:inherit;padding:0 8px;touch-action:manipulation}
+/* 行 */
+.act{border:1.5px solid var(--bd);border-radius:12px;padding:10px 12px;margin-bottom:8px;background:#fff}
+.act.out{background:var(--gapbg);border-color:#fcd58a}
+.act .t1{display:flex;align-items:center;gap:6px;margin-bottom:6px}
+.act .t1 .no{font-size:12px;color:var(--mut);min-width:18px}
+.act .t1 input{min-height:40px;padding:6px 8px;font-size:15px}
+.act .t1 .dur{font-weight:700;white-space:nowrap;min-width:48px;text-align:right}
+.act.out .t1 .dur{color:#92400e}.act.care .t1 .dur{color:var(--p)}
+.act .t2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tcell .ti{display:flex;gap:6px;align-items:center}
+.tcell .ti input{flex:1;min-width:0}
+.act .t3{display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap}
+.seg2{display:inline-flex;border:1.5px solid var(--bd);border-radius:9px;overflow:hidden}
+.seg2 button{border:0;background:#fff;padding:7px 12px;font-size:13.5px;font-weight:700;color:var(--mut);font-family:inherit;cursor:pointer;min-height:38px;touch-action:manipulation}
+.seg2 button.on.care{background:var(--p);color:#fff}
+.seg2 button.on.out{background:var(--gap);color:#422006}
+.chk2{display:inline-flex;align-items:center;gap:6px;font-size:14px;min-height:38px}
+.chk2 input{width:20px;height:20px;accent-color:var(--p);margin:0}
+.act .del{margin-left:auto;background:none;border:0;color:var(--mut);font-size:14px;font-family:inherit;min-height:38px;padding:0 6px;cursor:pointer}
+.cont{font-size:12px;color:var(--warn);margin-top:4px}
+.badge{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700}
+.badge.ok{background:var(--okbg);color:var(--ok)}
+.badge.warn{background:var(--warnbg);color:var(--warn)}
+.badge.err{background:var(--errbg);color:var(--err)}
+.msg{padding:9px 12px;border-radius:10px;font-size:13.5px;margin-top:8px;line-height:1.45}
+.msg.warn{background:var(--warnbg);color:var(--warn);border-left:4px solid var(--warn)}
+.msg.err{background:var(--errbg);color:var(--err);border-left:4px solid var(--err)}
+.msg.info{background:#eef6ff;color:#1e40af;border-left:4px solid #3b82f6}
+.res{text-align:center;padding:6px 0 2px}
+.res .big{font-size:40px;font-weight:800;color:var(--p);line-height:1.1;letter-spacing:-.01em}
+.res .big small{font-size:18px;font-weight:700}
+.res .cls{font-size:17px;font-weight:700;margin-top:4px}
+.res .u{font-size:14px;color:var(--mut)}
+.kv{display:grid;grid-template-columns:1fr auto;gap:4px 12px;font-size:14.5px;margin-top:10px}
+.kv div:nth-child(even){text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.kv div:nth-child(odd){white-space:nowrap}
+.kv .sub{font-size:12.5px;color:var(--mut);font-weight:400;white-space:nowrap}
+.tl{display:flex;height:26px;border-radius:8px;overflow:hidden;margin:10px 0 4px;background:#e5e7eb}
+.tl div{display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;min-width:2px}
+.tl .c{background:var(--p)}.tl .g{background:var(--gap);color:#5c3a00}
+.tlx{display:flex;justify-content:space-between;font-size:11px;color:var(--mut)}
+.svc{border:1.5px solid var(--bd);border-radius:10px;padding:8px 12px;margin-top:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14.5px}
+.svc b{color:var(--p)}
+.hist{border-bottom:1px solid var(--bd);padding:10px 2px;display:flex;align-items:center;gap:10px}
+.hist:last-child{border-bottom:0}
+.hist .d{font-weight:700;white-space:nowrap}
+.hist .n{flex:1;min-width:0}
+.hist .n .t{font-size:13px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hist .v{text-align:right;white-space:nowrap;font-size:13.5px}
+.hist .v b{color:var(--p);font-size:15px}
+.chk{display:flex;align-items:center;gap:10px;padding:10px 0;font-size:15px}
+.chk input{width:22px;height:22px;accent-color:var(--p);margin:0}
+.note{font-size:13px;color:var(--mut);margin-top:6px;line-height:1.5}
+.help p{margin:6px 0;font-size:14.5px}
+.help h3{font-size:15px;margin:14px 0 4px;color:var(--p)}
+.help ul{padding-left:20px;margin:4px 0;font-size:14.5px}
+.help li{margin:3px 0}
+table.ut{width:100%;border-collapse:collapse;font-size:14px;margin-top:4px}
+table.ut th,table.ut td{border-bottom:1px solid var(--bd);padding:6px 4px;text-align:left}
+table.ut td:last-child,table.ut th:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.qr{display:block;margin:10px auto;width:200px;height:200px;border-radius:10px;background:#fff}
+.url{font-family:ui-monospace,Menlo,monospace;font-size:13px;word-break:break-all;background:#f3f4f6;padding:8px 10px;border-radius:8px}
+nav.tabs{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--bd);display:flex;padding-bottom:env(safe-area-inset-bottom);z-index:10}
+nav.tabs button{flex:1;border:0;background:none;padding:7px 0 6px;font-size:11px;color:var(--mut);display:flex;flex-direction:column;align-items:center;gap:1px;font-family:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+nav.tabs button .ic{font-size:21px;line-height:1.2}
+nav.tabs button.on{color:var(--p);font-weight:700}
+#toast{position:fixed;left:50%;bottom:calc(76px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);background:#111827;color:#fff;padding:10px 18px;border-radius:999px;font-size:14px;opacity:0;transition:.25s;pointer-events:none;z-index:50;white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis}
+#toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.actions .btn.w{grid-column:1/-1}
+.mut{color:var(--mut)}
+.sm{font-size:13px}
+.tr{text-align:right}
+/* 行動の選択シート */
+#sheet{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:60}
+#sheet.on{display:block}
+#sheet .in{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:18px 18px 0 0;padding:14px 14px calc(14px + env(safe-area-inset-bottom));max-height:82vh;overflow:auto;max-width:560px;margin:0 auto}
+#sheet h3{margin:0 0 8px;font-size:15px;color:var(--p);display:flex;justify-content:space-between;align-items:center}
+.pgrp{font-size:12px;color:var(--mut);margin:10px 0 4px;font-weight:700}
+.pbtn{display:flex;align-items:center;gap:8px;width:100%;text-align:left;border:1.5px solid var(--bd);background:#fff;border-radius:10px;padding:9px 10px;font-size:15px;font-family:inherit;margin-bottom:6px;cursor:pointer;min-height:46px;touch-action:manipulation}
+.pbtn .k{font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;white-space:nowrap}
+.pbtn .k.care{background:var(--pl);color:var(--p)}.pbtn .k.out{background:var(--gapbg);color:#92400e}
+.pbtn .h{font-size:11px;color:var(--mut)}
+.cur{background:var(--pl);border-radius:10px;padding:8px 12px;font-size:14px;margin-top:8px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.cur b{color:var(--p)}
+</style>
+</head>
+<body>
+<header><div class="hin"><h1>🕒 通院介助 中抜け計算</h1><span class="hsub" id="hsub"></span></div></header>
+<main>
+
+<!-- ============ 計算 ============ -->
+<section id="tab-calc" class="tab on">
+  <div class="card">
+    <button class="btn p w big" id="nextBtn" onclick="openSheet()">▶ 行動を記録する</button>
+    <div id="curBox"></div>
+    <div class="note" id="stampNote">押すたびに「今なにをしているか」を選ぶだけで、時刻が順番に入ります。あとから手で直せます。</div>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <div style="flex:1"><label class="l">日付</label><input type="date" id="date" onchange="S.date=this.value;saveDraft()"></div>
+      <div style="flex:1.3"><label class="l" id="userLab">利用者</label><input type="text" id="user" placeholder="○○ 様" maxlength="40" oninput="S.user=this.value;saveDraft()"></div>
+    </div>
+    <div class="row"><div style="flex:1"><label class="l">行き先</label><input type="text" id="dest" placeholder="例：○○病院" maxlength="40" list="destList" oninput="S.dest=this.value;saveDraft()"><datalist id="destList"></datalist></div></div>
+  </div>
+
+  <div class="card">
+    <h2>記録 <span class="sm mut" id="rowCount"></span></h2>
+    <div id="rows"></div>
+    <div class="actions">
+      <button class="btn o s" onclick="addRow()">＋ 行を手で追加</button>
+      <button class="btn g s" onclick="clearAll()">入力をクリア</button>
+    </div>
+    <div class="note">緑＝介護保険算定時間、黄＝介護保険外時間（中抜け）。各行の「算定／保険外」で切り替えられます。</div>
+  </div>
+
+  <div class="card" id="resCard"></div>
+
+  <div class="card">
+    <label class="l">メモ（受診科・特記事項など）</label>
+    <textarea id="memo" placeholder="例：内科受診、処方薬受け取り" oninput="S.memo=this.value;saveDraft()"></textarea>
+    <div class="actions">
+      <button class="btn p w" onclick="saveRecord()">💾 この記録を保存</button>
+      <button class="btn o" onclick="copyReport()">📋 報告をコピー</button>
+      <button class="btn o" onclick="shareReport()">📤 LINEで送る</button>
+    </div>
+    <div class="note">報告文を事業所に送ると、事業所のパソコンで「通院介助・外出介助サービス提供記録表」に自動転記して印刷できます。</div>
+  </div>
+</section>
+
+<!-- ============ 履歴 ============ -->
+<section id="tab-hist" class="tab">
+  <div class="card">
+    <h2>保存した記録 <select id="histMonth" onchange="renderHist()" style="width:auto;min-height:36px;padding:4px 8px;font-size:14px"></select></h2>
+    <div id="histList"></div>
+    <div class="actions">
+      <button class="btn o" onclick="exportCSV()">⬇ CSV書き出し</button>
+      <button class="btn o" onclick="copyMonthReport()">📋 月の報告をまとめてコピー</button>
+    </div>
+    <div class="note">記録はこのスマホの中だけに保存されます（サーバーには送られません）。機種変更の前にバックアップを書き出してください。</div>
+  </div>
+</section>
+
+<!-- ============ 設定 ============ -->
+<section id="tab-set" class="tab">
+  <div class="card">
+    <h2>ヘルパー情報</h2>
+    <label class="l">ヘルパー名（報告文・記録表の担当者氏名）</label>
+    <input type="text" id="setHelper" placeholder="例：山田 花子" oninput="C.helper=this.value;saveCfg()">
+    <label class="l" style="margin-top:8px">事業所名（任意）</label>
+    <input type="text" id="setOffice" placeholder="トータルサポートいざなみ・ぷらす" oninput="C.office=this.value;saveCfg()">
+  </div>
+  <div class="card">
+    <h2>算定の扱い</h2>
+    <label class="chk"><input type="checkbox" id="setTaxi" onchange="C.taxiCare=this.checked;saveCfg()">タクシー・車に同乗している時間を算定に含める（行ごとに変更可）</label>
+    <div class="note">記入例の書式では同乗時間は保険外になっています。事業所の方針に合わせてください。</div>
+    <label class="chk"><input type="checkbox" id="setSur" onchange="C.surnameOnly=this.checked;saveCfg();fillHead()">利用者名は苗字だけで入力する（個人情報を減らす・推奨）</label>
+    <label class="chk"><input type="checkbox" id="setYen" onchange="C.showYen=this.checked;saveCfg();renderRes()">単位数のほかに金額の目安（円）も表示する</label>
+    <label class="l" style="margin-top:6px">地域区分（訪問介護の1単位あたり単価）</label>
+    <select id="setArea" onchange="C.area=this.value;saveCfg();renderRes()">
+      <option value="11.40">1級地（11.40円）東京23区など</option>
+      <option value="11.12">2級地（11.12円）大阪市・横浜市など</option>
+      <option value="11.05">3級地（11.05円）さいたま市・千葉市・名古屋市など</option>
+      <option value="10.84">4級地（10.84円）神戸市・堺市・吹田市など</option>
+      <option value="10.70">5級地（10.70円）京都市・福岡市・八尾市など</option>
+      <option value="10.42">6級地（10.42円）仙台市・岡山市・広島市など</option>
+      <option value="10.21">7級地（10.21円）札幌市・新潟市・那覇市など</option>
+      <option value="10.00">その他（10.00円）</option>
+    </select>
+  </div>
+  <div class="card">
+    <h2>このアプリをヘルパーに配る</h2>
+    <div id="shareBox"></div>
+    <div class="note" style="margin-top:8px"><b>ホーム画面に追加する方法</b><br>
+    iPhone（Safari）：画面下の「共有」ボタン → 「ホーム画面に追加」<br>
+    Android（Chrome）：右上の「⋮」 → 「ホーム画面に追加」またはインストール</div>
+  </div>
+  <div class="card">
+    <h2>PINロック</h2>
+    <div id="pinBox"></div>
+    <div class="note">アプリを開くときと、5分以上ほかの画面にしていた後に4桁のPINを求めます。スマホ本体のロックの代わりにはなりません（本体ロックも必ずかけてください）。</div>
+  </div>
+  <div class="card">
+    <h2>データ</h2>
+    <label class="l">古い記録の自動削除</label>
+    <select id="setKeep" onchange="C.keepDays=+this.value;saveCfg();purgeOld(true)">
+      <option value="30">30日より前の記録を削除</option>
+      <option value="90">90日より前の記録を削除（推奨）</option>
+      <option value="180">180日より前の記録を削除</option>
+      <option value="365">1年より前の記録を削除</option>
+      <option value="0">削除しない</option>
+    </select>
+    <div class="note" style="margin-bottom:8px">事業所へ報告が済んだ記録は、スマホに残し続けない方が安全です。</div>
+    <div class="actions">
+      <button class="btn o" onclick="exportJSON()">バックアップ書き出し</button>
+      <button class="btn o" onclick="document.getElementById('impFile').click()">バックアップ読み込み</button>
+      <input type="file" id="impFile" accept="application/json,.json" style="display:none" onchange="importJSON(this)">
+      <button class="btn d w" onclick="wipe()">保存した記録をすべて削除</button>
+    </div>
+  </div>
+  <div class="note tr">version 2.0（令和6年度 介護報酬改定の単位数）</div>
+</section>
+
+<!-- ============ 使い方 ============ -->
+<section id="tab-help" class="tab">
+  <div class="card help">
+    <h2>使い方</h2>
+    <p>通院介助では、<b>ヘルパーが介助していない時間（待ち時間・診察中など）は「介護保険外時間（中抜け）」として算定時間から外します</b>。このアプリは「今なにをしているか」を順番に押していくだけで、算定時間・保険外時間と身体介護の区分を出し、事業所の記録表に転記できる報告文を作ります。</p>
+    <h3>記録のしかた（当日の流れ）</h3>
+    <ul>
+      <li>利用者宅で準備を始めたら「行動を記録する」→「外出準備」を選ぶ。開始時刻が入ります。</li>
+      <li>次の行動に移るたびに「行動を記録する」を押して選ぶ。前の行動は自動で終了し、次の行動が始まります。</li>
+      <li>最後の介助が終わったら「終了」を押す。</li>
+      <li>待ち時間・診察・タクシー同乗など、介助していない時間は黄色（保険外）になります。各行で算定／保険外を切り替えられます。</li>
+      <li>病院の中の行動には「院内」の印が付き、記録表で院内の範囲が分かるようになります。</li>
+      <li>最後に「保存」。「報告をコピー」でサ責へLINE報告できます。報告文はそのまま事業所のパソコンで記録表になります。</li>
+    </ul>
+    <h3>算定のルール（要点）</h3>
+    <ul>
+      <li><b>算定時間 ＝ 介助している時間の合計</b>（移動介助・乗降介助・受付・排泄介助・帰宅後の介助など）。待ち時間・診察・単に同乗している時間は原則含めません。</li>
+      <li><b>2時間ルール</b>：保険外の時間（中抜け）が続けて<b>おおむね2時間未満</b>なら、前後を<b>合算して1回</b>の身体介護として算定します。<b>2時間以上</b>あいた場合は、前後を<b>別々のサービス</b>として算定します。</li>
+      <li><b>院内介助</b>は原則として病院スタッフが対応するため算定対象外です。ただし、①ケアマネが院内介助の必要な状態であることを確認、②受診先に院内介助の体制がないことを確認して記録、③サービス担当者会議で必要と判断し記録、のうえ<b>ケアプランと訪問介護計画に位置づけられている</b>場合は算定できます。院内の行を「算定」にしたときは必ずサ責・ケアマネに確認してください。</li>
+      <li>算定は本来<b>ケアプランの標準的な時間</b>で行います。実績がプランと大きく違った日はサ責に報告してください。</li>
+      <li>20分未満の身体介護は算定に条件があります（日中のみ等）。該当時は表示します。</li>
+      <li>自家用車などで送迎して「通院等乗降介助」（片道97単位）を算定する場合は時間の長さは関係ありません。このアプリは身体介護として算定する通院介助が対象です。</li>
+      <li>最終的な取り扱いは保険者（市区町村）の解釈によります。迷ったら事業所で確認してください。</li>
+    </ul>
+    <h3>身体介護の区分と単位数（令和6年度）</h3>
+    <table class="ut">
+      <tr><th>区分</th><th>所要時間</th><th>単位</th></tr>
+      <tr><td>身体0</td><td>20分未満</td><td>163</td></tr>
+      <tr><td>身体1</td><td>20分以上30分未満</td><td>244</td></tr>
+      <tr><td>身体2</td><td>30分以上1時間未満</td><td>387</td></tr>
+      <tr><td>身体3</td><td>1時間以上1時間30分未満</td><td>567</td></tr>
+      <tr><td>身体4〜9</td><td>以降30分増すごと</td><td>＋82</td></tr>
+      <tr><td>身体9</td><td>4時間以上（上限）</td><td>1,059</td></tr>
+    </table>
+  </div>
+</section>
+</main>
+
+<nav class="tabs">
+  <button class="on" data-t="calc" onclick="goTab('calc')"><span class="ic">🧮</span>計算</button>
+  <button data-t="hist" onclick="goTab('hist')"><span class="ic">📋</span>履歴</button>
+  <button data-t="set" onclick="goTab('set')"><span class="ic">⚙️</span>設定</button>
+  <button data-t="help" onclick="goTab('help')"><span class="ic">📖</span>使い方</button>
+</nav>
+<div id="toast"></div>
+
+<div id="sheet" onclick="if(event.target===this)closeSheet()"><div class="in">
+  <h3>今なにをしていますか？ <button class="btn g s" onclick="closeSheet()">閉じる</button></h3>
+  <div id="sheetBody"></div>
+</div></div>
+
+<div id="lock" style="display:none;position:fixed;inset:0;background:var(--bg);z-index:100;padding:60px 24px 24px;text-align:center">
+  <div style="font-size:44px">🔒</div>
+  <div style="font-weight:700;font-size:18px;margin:6px 0 14px">PINを入力してください</div>
+  <input type="password" id="lockPin" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" style="max-width:200px;margin:0 auto;font-size:28px;text-align:center;letter-spacing:.4em" oninput="if(this.value.length===4)unlock()">
+  <div style="margin-top:12px"><button class="btn p" style="min-width:200px" onclick="unlock()">解除</button></div>
+  <div id="lockMsg" class="note" style="min-height:22px;color:var(--err)"></div>
+  <div style="margin-top:30px"><button class="btn g s" onclick="forgotPin()">PINを忘れた場合（記録をすべて削除して解除）</button></div>
+</div>
+
+<script>
+'use strict';
+const K_DRAFT='tn_draft2', K_REC='tn_records2', K_CFG='tn_cfg', K_OLD_REC='tn_records', K_OLD_DRAFT='tn_draft';
+const $=id=>document.getElementById(id);
+// localStorageが使えない環境（プライベートモード等）でも落ちないようにする
+const store=(()=>{let ok=true;try{localStorage.setItem("__t","1");localStorage.removeItem("__t");}catch(e){ok=false;}const mem={};return{get:k=>{if(ok){try{return localStorage.getItem(k);}catch(e){}}return mem[k]??null;},set:(k,v)=>{mem[k]=v;if(ok){try{localStorage.setItem(k,v);}catch(e){ok=false;toast("保存できません（ブラウザの設定を確認）");}}},del:k=>{delete mem[k];if(ok){try{localStorage.removeItem(k);}catch(e){}}}};})();
+const pad=n=>String(n).padStart(2,'0');
+const today=()=>{const d=new Date();return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;};
+const nowHM=()=>{const d=new Date();return `${pad(d.getHours())}:${pad(d.getMinutes())}`;};
+const toMin=t=>{if(!t||!/^\d{1,2}:\d{2}$/.test(t))return null;const [h,m]=t.split(':').map(Number);return h*60+m;};
+const fmtD=m=>{if(m==null)return '--';const h=Math.floor(m/60),r=m%60;return h?`${h}時間${r?r+'分':''}`:`${r}分`;};
+const fmtH=m=>{const h=Math.floor(m/60),r=m%60;return r?`${h}時間${r}分`:`${h}時間`;};
+const fmtDate=s=>{if(!s)return '';const [y,m,d]=s.split('-');return `${y}/${+m}/${+d}`;};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// ---------- 身体介護 区分（令和6年度） ----------
+function classify(min){
+  if(min<20) return {code:'身体0',name:'20分未満',u:163,short:'身体介護0'};
+  if(min<30) return {code:'身体1',name:'20分以上30分未満',u:244,short:'身体介護1'};
+  if(min<60) return {code:'身体2',name:'30分以上1時間未満',u:387,short:'身体介護2'};
+  if(min<90) return {code:'身体3',name:'1時間以上1時間30分未満',u:567,short:'身体介護3'};
+  const n=Math.min(Math.floor((min-90)/30)+1,6);
+  const lo=90+30*(n-1);
+  const name=n===6?'4時間以上':`${fmtH(lo)}以上${fmtH(lo+30)}未満`;
+  return {code:'身体'+(3+n),name,u:567+82*n,short:'身体介護'+(3+n)};
+}
+
+// ---------- 行動の候補（書式の記入例に準拠） ----------
+// k: care=介護保険算定, out=介護保険外, taxi=同乗（設定で切替）, h: 院内
+const PRESETS=[
+ {g:'出発〜病院',items:[
+  {n:'外出準備（更衣・排泄など）',k:'care'},
+  {n:'タクシーまでの移動介助・乗車介助',k:'care'},
+  {n:'タクシー乗車（同乗）',k:'taxi'},
+  {n:'徒歩・公共交通機関での移動介助',k:'care'},
+  {n:'バス・電車に同乗',k:'taxi'},
+  {n:'タクシー降車介助・病院への移動介助・受付介助',k:'care'},
+ ]},
+ {g:'病院の中（院内）',items:[
+  {n:'診察までの待ち時間',k:'out',h:true},
+  {n:'診察室への移動介助',k:'care',h:true},
+  {n:'診察',k:'out',h:true},
+  {n:'検査・処置',k:'out',h:true},
+  {n:'院内の移動介助・トイレ介助',k:'care',h:true},
+  {n:'会計待ち時間',k:'out',h:true},
+  {n:'会計介助',k:'care',h:true},
+ ]},
+ {g:'病院〜帰宅',items:[
+  {n:'タクシーまでの移動介助・乗車介助',k:'care'},
+  {n:'タクシー乗車（同乗・帰り）',k:'taxi'},
+  {n:'薬局での待ち時間',k:'out'},
+  {n:'薬の受け取り介助',k:'care'},
+  {n:'タクシー降車介助・自宅までの移動介助',k:'care'},
+  {n:'帰宅後の介助（水分補給・排泄・薬の確認）',k:'care'},
+ ]},
+ {g:'その他',items:[
+  {n:'その他の介助',k:'care'},
+  {n:'その他の待ち時間',k:'out'},
+ ]},
+];
+const ALLNAMES=[...new Set(PRESETS.flatMap(g=>g.items.map(i=>i.n)))];
+
+// ---------- 状態 ----------
+let C=Object.assign({helper:'',office:'トータルサポートいざなみ・ぷらす',showYen:false,area:'11.12',surnameOnly:true,keepDays:90,pinHash:'',taxiCare:true,dests:[]},JSON.parse(store.get(K_CFG)||'{}'));if(!C.office)C.office='トータルサポートいざなみ・ぷらす';
+function freshState(){return {date:today(),user:'',dest:'',rows:[],memo:'',editId:null};}
+function newRow(p){return {n:p.n||'',s:'',e:'',k:p.k==='taxi'?(C.taxiCare?'care':'out'):(p.k||'care'),h:!!p.h};}
+let S=null;
+try{S=JSON.parse(store.get(K_DRAFT));}catch(e){}
+if(!S||typeof S!=='object'||!Array.isArray(S.rows)){S=freshState();
+  // 旧版（往路/復路）の下書きがあれば変換
+  try{const o=JSON.parse(store.get(K_OLD_DRAFT));if(o&&Array.isArray(o.segs)){S=convertOld(o);store.del(K_OLD_DRAFT);}}catch(e){}}
+function convertOld(o){const st=freshState();st.date=o.date||today();st.user=o.user||'';st.memo=o.memo||'';
+  (o.segs||[]).forEach((g,i)=>{st.rows.push({n:g.label||'介助',s:g.s||'',e:g.e||'',k:'care',h:false});
+    if(i<(o.segs.length-1)){const nx=o.segs[i+1];st.rows.push({n:'院内（待ち時間・診察など）',s:g.e||'',e:nx.s||'',k:'out',h:true});}});
+  return st;}
+let R=[];try{R=JSON.parse(store.get(K_REC)||'[]');if(!Array.isArray(R))R=[];}catch(e){R=[];}
+try{const old=JSON.parse(store.get(K_OLD_REC)||'[]');if(Array.isArray(old)&&old.length){old.forEach(o=>{if(o&&Array.isArray(o.segs)){const st=convertOld(o);R.push({id:o.id,date:st.date,user:st.user,dest:'',helper:o.helper||'',rows:st.rows,memo:st.memo,savedAt:o.savedAt||''});}});store.del(K_OLD_REC);}}catch(e){}
+
+// 記録の検証：バックアップ読み込みや保存データが壊れていても安全な形に整える
+function sanitizeRec(r){
+  if(!r||typeof r!=='object')return null;
+  const str=(v,n)=>(typeof v==='string'||typeof v==='number')?String(v).slice(0,n):'';
+  const tm=v=>(typeof v==='string'&&/^\d{2}:\d{2}$/.test(v))?v:'';
+  let rows=Array.isArray(r.rows)?r.rows.slice(0,40).map(x=>({n:str(x&&x.n,60),s:tm(x&&x.s),e:tm(x&&x.e),k:(x&&x.k==='out')?'out':'care',h:!!(x&&x.h)})):[];
+  if(!rows.length&&Array.isArray(r.segs))rows=convertOld(r).rows;
+  if(!rows.length)return null;
+  const date=(typeof r.date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(r.date))?r.date:today();
+  const c=calc({rows});
+  return {id:str(r.id,40).replace(/[^0-9a-zA-Z_-]/g,'')||(Date.now()+''+Math.floor(Math.random()*1000)),date,user:str(r.user,40),dest:str(r.dest,40),helper:str(r.helper,40),rows,memo:str(r.memo,500),savedAt:str(r.savedAt,40),
+    sum:{careMin:c.careMin,outMin:c.outMin,units:c.units,cls:c.groups.map(g=>g.cls?g.cls.code:'未完').join('＋'),rule:c.ruleText,bound:c.bound,complete:c.complete}};
+}
+R=R.map(sanitizeRec).filter(Boolean);
+const saveDraft=()=>store.set(K_DRAFT,JSON.stringify(S));
+const saveCfg=()=>store.set(K_CFG,JSON.stringify(C));
+const saveRecs=()=>store.set(K_REC,JSON.stringify(R));
+
+// ---------- 計算 ----------
+function calc(st){
+  const rows=st.rows.map((x,i)=>{const sm=toMin(x.s),em=toMin(x.e);let min=null,err=null;
+    if(sm!=null&&em!=null){min=em-sm;if(min<0){err=`${i+1}行目「${x.n||'（内容なし）'}」の終了時刻が開始より前になっています`;min=null;}}
+    return {n:x.n,s:x.s,e:x.e,k:x.k,h:!!x.h,sm,em,min,err,cont:true};});
+  const errs=[],warns=[],notes=[];
+  rows.forEach((x,i)=>{if(x.err)errs.push(x.err);
+    if(i>0){const p=rows[i-1];if(p.em!=null&&x.sm!=null){if(x.sm<p.em){errs.push(`${i+1}行目の開始が${i}行目の終了より前になっています`);x.cont=false;}else if(x.sm>p.em){x.cont=false;x.gapMin=x.sm-p.em;}}}});
+  // 2時間ルール：保険外（中抜け）が連続して120分以上 → 前後を別サービス
+  const groups=[];let cur={rows:[],care:0};let outRun=0,runStart=-1,anyCare=false;
+  rows.forEach((x,i)=>{
+    if(x.k==='out'){if(outRun===0)runStart=i;outRun+=(x.min||0);
+      // 行間の空白も中抜けに含める
+    }else{
+      if(anyCare&&outRun>=120){groups.push(cur);cur={rows:[],care:0};}
+      if(outRun>0&&anyCare&&outRun>=105&&outRun<120)warns.push(`${runStart+1}行目からの中抜けが${fmtD(outRun)}で「おおむね2時間」の境目に近いです。合算してよいかサ責に確認してください`);
+      if(outRun>=120&&anyCare)warns.push(`${runStart+1}行目からの中抜けが${fmtD(outRun)}（2時間以上）→ 前後を別々のサービスとして算定します`);
+      outRun=0;anyCare=true;
+    }
+    cur.rows.push(i);if(x.k==='care')cur.care+=(x.min||0);
+  });
+  groups.push(cur);
+  groups.forEach(gr=>{gr.complete=gr.rows.every(i=>rows[i].min!=null);gr.min=gr.care;gr.cls=gr.complete?classify(gr.min):null;
+    const cr=gr.rows.filter(i=>rows[i].k==='care');gr.label=cr.length?`${rows[cr[0]].s||''}〜${rows[cr[cr.length-1]].e||''}`:'';});
+  const careMin=rows.reduce((a,x)=>a+(x.k==='care'?(x.min||0):0),0);
+  const outMin=rows.reduce((a,x)=>a+(x.k==='out'?(x.min||0):0),0);
+  const inHospCare=rows.reduce((a,x)=>a+(x.k==='care'&&x.h?(x.min||0):0),0);
+  const complete=rows.length>0&&rows.every(x=>x.min!=null);
+  const units=groups.reduce((a,g)=>a+(g.cls?g.cls.u:0),0);
+  const first=rows.length?rows[0].sm:null,last=rows.length?rows[rows.length-1].em:null;
+  const bound=(first!=null&&last!=null&&last>=first)?last-first:null;
+  if(inHospCare>0)notes.push(`院内の介助 ${inHospCare}分を算定に含めています。ケアマネによる確認・受診先の体制確認・サービス担当者会議での判断がされ、ケアプランと訪問介護計画に位置づけられていることが条件です`);
+  groups.forEach(gr=>{if(gr.cls&&gr.min<20)notes.push(`${gr.label}の算定時間が20分未満（身体0）です。20分未満の身体介護は日中に限るなどの要件があります`);});
+  if(rows.some(x=>x.gapMin>0))notes.push('前の行の終了と次の行の開始が離れている箇所があります。記録表は連続した時刻で書くので、空いた時間の行（待ち時間など）を足してください');
+  const ruleText=!complete?'':(groups.length>1?`別算定（${groups.length}件に分割）`:(outMin>0?'合算（1回の身体介護として算定）':'中抜けなし'));
+  return {rows,groups,careMin,outMin,inHospCare,complete,units,bound,errs,warns,notes,ruleText};
+}
+
+// ---------- 描画 ----------
+function upd(){saveDraft();renderRows();renderRes();renderTop();}
+function fillHead(){$("date").value=S.date||today();$("user").value=S.user||"";$("dest").value=S.dest||"";$("memo").value=S.memo||"";
+  $("userLab").textContent=C.surnameOnly?"利用者（苗字のみ）":"利用者";$("user").placeholder=C.surnameOnly?"例：山本 様（苗字だけ）":"○○ 様";
+  $("destList").innerHTML=(C.dests||[]).map(d=>`<option value="${esc(d)}">`).join('');}
+function renderRows(){
+  const w=$('rows');const r=calc(S);
+  if(!S.rows.length){w.innerHTML='<div class="note" style="text-align:center;padding:14px 0">まだ記録がありません。上の「行動を記録する」から始めてください。</div>';$('rowCount').textContent='';return;}
+  $('rowCount').textContent=`${S.rows.length}行`;
+  w.innerHTML=S.rows.map((x,i)=>{const c=r.rows[i];const bad=c.err;
+    return `<div class="act ${x.k}">
+      <div class="t1"><span class="no">${i+1}</span><input type="text" value="${esc(x.n)}" placeholder="内容" maxlength="60" list="nameList" onchange="S.rows[${i}].n=this.value;upd()"><span class="dur" style="${bad?'color:var(--err)':''}">${c.min==null?'':(bad?'確認':c.min+'分')}</span></div>
+      <div class="t2">
+        <div class="tcell"><div class="ti"><input type="time" value="${esc(x.s)}" onchange="S.rows[${i}].s=this.value;upd()"><button class="now" onclick="S.rows[${i}].s=nowHM();upd()">今</button></div></div>
+        <div class="tcell"><div class="ti"><input type="time" value="${esc(x.e)}" onchange="S.rows[${i}].e=this.value;upd()"><button class="now" onclick="S.rows[${i}].e=nowHM();upd()">今</button></div></div>
+      </div>
+      ${c.gapMin>0?`<div class="cont">⚠ 前の行の終了（${esc(S.rows[i-1].e)}）から${c.gapMin}分あいています</div>`:''}
+      <div class="t3">
+        <span class="seg2"><button class="${x.k==='care'?'on care':''}" onclick="S.rows[${i}].k='care';upd()">算定</button><button class="${x.k==='out'?'on out':''}" onclick="S.rows[${i}].k='out';upd()">保険外</button></span>
+        <label class="chk2"><input type="checkbox" ${x.h?'checked':''} onchange="S.rows[${i}].h=this.checked;upd()">院内</label>
+        ${i>0?`<button class="del" onclick="moveRow(${i},-1)" title="上へ">↑</button>`:''}${i<S.rows.length-1?`<button class="del" style="margin-left:0" onclick="moveRow(${i},1)" title="下へ">↓</button>`:''}
+        <button class="del" style="${i>0||i<S.rows.length-1?'margin-left:0':''}" onclick="delRow(${i})">削除</button>
+      </div></div>`;}).join('')+`<datalist id="nameList">${ALLNAMES.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>`;
+}
+function renderRes(){
+  const r=calc(S);const w=$('resCard');
+  let h='<h2>計算結果'+(S.editId?' <span class="badge warn">保存済み記録を編集中</span>':'')+'</h2>';
+  r.errs.forEach(e=>h+=`<div class="msg err">⚠ ${esc(e)}</div>`);
+  if(!r.complete){
+    h+=`<div class="res"><div class="big" style="color:var(--mut);font-size:22px">${S.rows.length?'記録中…':'時刻を入力すると自動計算します'}</div></div>`;
+    if(r.careMin>0||r.outMin>0)h+=`<div class="kv"><div>算定時間（ここまで）</div><div>${fmtD(r.careMin)}</div><div>保険外時間（ここまで）</div><div>${fmtD(r.outMin)}</div></div>`;
+    w.innerHTML=h;return;
+  }
+  const yen=C.showYen?`　≒ ${Math.floor(r.units*parseFloat(C.area)).toLocaleString()}円`:'';
+  if(r.groups.length===1){const g=r.groups[0];
+    h+=`<div class="res"><div class="big">${r.careMin}<small>分</small></div><div class="cls">${g.cls.short}（${g.cls.name}）</div><div class="u">${g.cls.u.toLocaleString()}単位${yen}</div></div>`;
+  }else{
+    h+=`<div class="res"><div class="big">${r.careMin}<small>分</small></div><div class="cls">2時間以上の中抜け → ${r.groups.length}件に分けて算定</div><div class="u">合計 ${r.units.toLocaleString()}単位${yen}</div></div>`;
+    r.groups.forEach((g,i)=>h+=`<div class="svc"><span>サービス${i+1}：${esc(g.label)}<br><span class="sm mut">算定 ${fmtD(g.min)}</span></span><span><b>${g.cls.short}</b><br><span class="sm">${g.cls.u}単位</span></span></div>`);
+  }
+  if(r.bound>0){h+='<div class="tl">';
+    r.rows.forEach(x=>{if(x.min>0)h+=`<div class="${x.k==='care'?'c':'g'}" style="flex:${x.min}" title="${esc(x.n)}">${x.min/r.bound>0.22?esc(x.n.slice(0,4)):""}</div>`;});
+    h+=`</div><div class="tlx"><span>${esc(r.rows[0].s)}</span><span>${esc(r.rows[r.rows.length-1].e)}</span></div>`;}
+  h+='<div class="kv">';
+  h+=`<div><b>介護保険算定時間</b></div><div style="color:var(--p)">${fmtD(r.careMin)}</div>`;
+  h+=`<div>介護保険外時間 <span class="sub">中抜け</span></div><div style="color:#b45309">${fmtD(r.outMin)}</div>`;
+  if(r.inHospCare>0)h+=`<div>うち院内の介助（算定）</div><div>${fmtD(r.inHospCare)}</div>`;
+  h+=`<div>拘束時間 <span class="sub">開始〜終了</span></div><div>${fmtD(r.bound)}</div>`;
+  h+=`<div>2時間ルール</div><div>${esc(r.ruleText)}</div>`;
+  h+='</div>';
+  r.warns.forEach(e=>h+=`<div class="msg warn">⚠ ${esc(e)}</div>`);
+  r.notes.forEach(e=>h+=`<div class="msg info">ℹ ${esc(e)}</div>`);
+  w.innerHTML=h;
+}
+function renderTop(){const last=S.rows[S.rows.length-1];const b=$('nextBtn');const c=$('curBox');
+  if(last&&!last.e){b.textContent='▶ 次の行動へ';c.innerHTML=`<div class="cur"><span>記録中：<b>${esc(last.n||'（内容なし）')}</b> ${esc(last.s)}〜</span><button class="btn o s" onclick="finishLast()">■ 終了</button></div>`;}
+  else{b.textContent=S.rows.length?'▶ 行動を記録する（続き）':'▶ 行動を記録する';c.innerHTML=S.rows.length?`<div class="cur"><span>最後の行動：<b>${esc(last.n)}</b> ${esc(last.s)}〜${esc(last.e)}</span></div>`:'';}}
+
+// ---------- 行動の記録 ----------
+function openSheet(){const b=$('sheetBody');
+  b.innerHTML=PRESETS.map(g=>`<div class="pgrp">${esc(g.g)}</div>`+g.items.map(it=>{const k=it.k==='taxi'?(C.taxiCare?'care':'out'):it.k;
+    return `<button class="pbtn" onclick='pick(${JSON.stringify(it).replace(/'/g,"&#39;")})'><span style="flex:1">${esc(it.n)}</span>${it.h?'<span class="h">院内</span>':''}<span class="k ${k}">${k==='care'?'算定':'保険外'}</span></button>`;}).join('')).join('')
+    +`<div class="pgrp">自由入力</div><div class="row"><input type="text" id="freeName" placeholder="内容を入力" maxlength="60"><button class="btn p s" onclick="pick({n:document.getElementById('freeName').value||'その他',k:'care'})">追加</button></div>`;
+  $('sheet').classList.add('on');}
+function closeSheet(){$('sheet').classList.remove('on');}
+function pick(p){const now=nowHM();const last=S.rows[S.rows.length-1];
+  if(last&&!last.e)last.e=now;
+  const r=newRow(p);r.s=(last&&last.e)?last.e:now;S.rows.push(r);closeSheet();upd();toast(`${r.s} ${r.n}`);
+  setTimeout(()=>{const el=$('rows').lastElementChild;if(el&&el.scrollIntoView)el.scrollIntoView({block:'center',behavior:'smooth'});},50);}
+function finishLast(){const last=S.rows[S.rows.length-1];if(!last)return;if(!last.e)last.e=nowHM();upd();toast(`${last.e} 終了`);}
+function addRow(){const last=S.rows[S.rows.length-1];const r=newRow({n:'',k:'care'});r.s=last?last.e:'';S.rows.push(r);upd();}
+function delRow(i){S.rows.splice(i,1);upd();}
+function moveRow(i,d){const j=i+d;if(j<0||j>=S.rows.length)return;[S.rows[i],S.rows[j]]=[S.rows[j],S.rows[i]];upd();}
+function clearAll(){if(!confirm('入力中の記録をすべて消します。よろしいですか？'))return;const d=freshState();d.user=S.user;d.dest=S.dest;S=d;fillHead();upd();}
+
+// ---------- 報告文（事業所用ページがそのまま読み取れる形式） ----------
+function reportText(st,helper){
+  const r=calc(st);const L=[];
+  L.push(`【通院介助 実績】${fmtDate(st.date)}`);
+  L.push(`利用者：${st.user||'（未入力）'}　ヘルパー：${helper||C.helper||'（未設定）'}`);
+  L.push(`行き先：${st.dest||'（未入力）'}`);
+  r.rows.forEach(x=>L.push(`${x.s||'--:--'}-${x.e||'--:--'} ${x.h?'【院内】':''}${x.n||'（内容なし）'}｜${x.k==='care'?'算定':'保険外'}${x.min!=null?x.min:'?'}分`));
+  if(r.complete){
+    if(r.groups.length===1){const g=r.groups[0];L.push(`算定時間 ${r.careMin}分 → ${g.cls.short}（${g.cls.u}単位）`);}
+    else{L.push(`算定時間 ${r.careMin}分（中抜け2時間以上のため${r.groups.length}件に分けて算定）`);r.groups.forEach((g,i)=>L.push(`　${i+1}) ${g.label} ${g.min}分 → ${g.cls.short}（${g.cls.u}単位）`));L.push(`合計 ${r.units}単位`);}
+    L.push(`保険外時間 ${r.outMin}分（中抜け）／拘束時間 ${fmtD(r.bound)}`);
+    L.push(`2時間ルール：${r.ruleText}`);
+  }else L.push('（時刻が未入力の行があります）');
+  if(st.memo)L.push(`メモ：${st.memo.replace(/\n/g,' ')}`);
+  return L.join('\n');
+}
+async function copyText(t,msg){try{await navigator.clipboard.writeText(t);toast(msg||'コピーしました');}
+  catch(e){const ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');toast(msg||'コピーしました');}catch(e2){prompt('長押しでコピーしてください',t);}ta.remove();}}
+function copyReport(){copyText(reportText(S),'報告文をコピーしました');}
+async function shareReport(){const t=reportText(S);
+  if(navigator.share){try{await navigator.share({title:'通院介助 実績',text:t});}catch(e){}}else copyText(t,'共有に対応していないため、コピーしました');}
+
+// ---------- 保存・履歴 ----------
+function saveRecord(){const r=calc(S);
+  if(!S.rows.length){toast('記録がありません');return;}
+  if(r.errs.length){toast('時刻のエラーを直してください');return;}
+  if(!r.complete&&!confirm('時刻が未入力の行があります。このまま保存しますか？'))return;
+  if(S.dest){C.dests=[S.dest,...(C.dests||[]).filter(d=>d!==S.dest)].slice(0,10);saveCfg();}
+  const rec=sanitizeRec({id:S.editId||(Date.now()+''+Math.floor(Math.random()*1000)),date:S.date||today(),user:S.user||'',dest:S.dest||'',helper:C.helper||'',rows:S.rows,memo:S.memo||'',savedAt:new Date().toISOString()});
+  const idx=R.findIndex(x=>x.id===rec.id);if(idx>=0)R[idx]=rec;else R.push(rec);saveRecs();
+  toast(idx>=0?'記録を更新しました':'保存しました');
+  S=freshState();fillHead();upd();renderHist();goTab('hist');
+}
+function loadRecord(id){const rec=R.find(x=>x.id===id);if(!rec)return;
+  S={date:rec.date,user:rec.user,dest:rec.dest||'',rows:rec.rows.map(x=>({...x})),memo:rec.memo,editId:rec.id};
+  fillHead();upd();goTab('calc');window.scrollTo(0,0);toast('記録を読み込みました（保存で上書き）');}
+function delRecord(id){const rec=R.find(x=>x.id===id);if(!rec)return;
+  if(!confirm(`${fmtDate(rec.date)} ${rec.user||''} の記録を削除しますか？`))return;R=R.filter(x=>x.id!==id);saveRecs();renderHist();toast('削除しました');}
+function monthOf(d){return (d||'').slice(0,7);}
+function filtered(){const sel=$('histMonth').value;return R.filter(r=>!sel||monthOf(r.date)===sel);}
+function renderHist(){
+  const sel=$('histMonth');const months=[...new Set(R.map(r=>monthOf(r.date)))].sort().reverse();
+  const curSel=sel.value||monthOf(today());
+  sel.innerHTML=`<option value="">すべて</option>`+months.map(m=>`<option value="${m}">${m.replace('-','年')}月</option>`).join('');
+  sel.value=months.includes(curSel)?curSel:'';
+  const list=filtered().sort((a,b)=>(b.date+b.savedAt).localeCompare(a.date+a.savedAt));
+  const w=$('histList');
+  if(!list.length){w.innerHTML='<div class="note" style="text-align:center;padding:20px 0">まだ記録がありません</div>';return;}
+  const tot=list.reduce((a,r)=>a+(r.sum.units||0),0),totMin=list.reduce((a,r)=>a+(r.sum.careMin||0),0),out=list.reduce((a,r)=>a+(r.sum.outMin||0),0);
+  w.innerHTML=`<div class="note" style="margin-bottom:6px">${list.length}件　算定 ${fmtD(totMin)}／保険外 ${fmtD(out)}／${tot.toLocaleString()}単位</div>`+
+    list.map(r=>`<div class="hist" onclick="loadRecord('${esc(r.id)}')"><div class="d">${esc(fmtDate(r.date).slice(5))}</div>
+      <div class="n"><div>${esc(r.user||'（利用者未入力）')}${r.dest?` <span class="sm mut">${esc(r.dest)}</span>`:''}</div><div class="t">${esc((r.rows[0]||{}).s||'')}〜${esc((r.rows[r.rows.length-1]||{}).e||'')}　${r.rows.length}行${r.memo?'　'+esc(r.memo):''}</div></div>
+      <div class="v"><b>${+r.sum.careMin||0}分</b> ${esc(r.sum.cls)}<br><span class="mut sm">保険外${+r.sum.outMin||0}分</span></div>
+      <button class="btn g s" style="min-height:34px;padding:0 8px" onclick="event.stopPropagation();delRecord('${esc(r.id)}')">✕</button></div>`).join('');
+}
+function csvEsc(v){v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;}
+function exportCSV(){
+  const sel=$('histMonth').value;const list=filtered().sort((a,b)=>a.date.localeCompare(b.date));
+  if(!list.length){toast('書き出す記録がありません');return;}
+  const head=['記録ID','日付','利用者','ヘルパー','行き先','行','内容','開始','終了','区分','分','院内','算定時間(分)','保険外時間(分)','算定区分','単位数','2時間ルール','メモ'];
+  const rows=[];
+  list.forEach(r=>{const c=calc({rows:r.rows});c.rows.forEach((x,i)=>rows.push([r.id,r.date,r.user,r.helper,r.dest,i+1,x.n,x.s,x.e,x.k==='care'?'算定':'保険外',x.min??'',x.h?'○':'',c.careMin,c.outMin,r.sum.cls,r.sum.units,r.sum.rule,r.memo].map(csvEsc).join(',')));});
+  download(`通院介助_記録_${sel||'全期間'}${C.helper?'_'+C.helper:''}.csv`,'﻿'+head.join(',')+'\n'+rows.join('\n'),'text/csv');
+}
+function copyMonthReport(){const sel=$('histMonth').value;const list=filtered().sort((a,b)=>a.date.localeCompare(b.date));
+  if(!list.length){toast('記録がありません');return;}
+  copyText(list.map(r=>reportText({date:r.date,user:r.user,dest:r.dest,rows:r.rows,memo:r.memo},r.helper)).join('\n\n'),`${list.length}件の報告をコピーしました`);}
+function download(name,content,type){const b=new Blob([content],{type:type+';charset=utf-8'});const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);toast('書き出しました');}
+function exportJSON(){download(`中抜け計算_バックアップ_${today()}.json`,JSON.stringify({app:'tsuin-nakanuke',version:2,cfg:{helper:C.helper,office:C.office},records:R},null,1),'application/json');}
+function importJSON(inp){const f=inp.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{try{const j=JSON.parse(rd.result);if(!Array.isArray(j.records))throw 0;
+  let n=0;j.records.slice(0,5000).forEach(r=>{const c=sanitizeRec(r);if(c&&!R.find(x=>x.id===c.id)){R.push(c);n++;}});saveRecs();renderHist();toast(`${n}件を取り込みました`);}catch(e){toast('読み込めませんでした');}inp.value='';};rd.readAsText(f);}
+function wipe(){if(!confirm('保存したすべての記録を削除します。元に戻せません。よろしいですか？'))return;if(!confirm('本当に削除しますか？'))return;R=[];saveRecs();renderHist();toast('削除しました');}
+
+// ---------- 自動削除 ----------
+function purgeOld(notify){const d=+C.keepDays||0;if(!d)return;
+  const lim=new Date();lim.setDate(lim.getDate()-d);const cut=`${lim.getFullYear()}-${pad(lim.getMonth()+1)}-${pad(lim.getDate())}`;
+  const before=R.length;R=R.filter(r=>r.date>=cut);if(R.length!==before){saveRecs();renderHist();if(notify)toast(`${before-R.length}件の古い記録を削除しました`);}}
+
+// ---------- PINロック ----------
+async function hashPin(p){const t='tn-pin|'+p;
+  if(window.crypto&&crypto.subtle){try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return 's'+[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');}catch(e){}}
+  let h=2166136261;for(let i=0;i<3000;i++){for(const c of t){h^=c.charCodeAt(0);h=Math.imul(h,16777619)>>>0;}}return 'f'+h.toString(16);}
+let hiddenAt=0;
+function showLock(){if(!C.pinHash)return;$('lock').style.display='block';$('lockPin').value='';$('lockMsg').textContent='';setTimeout(()=>$('lockPin').focus(),50);}
+async function unlock(){const v=$('lockPin').value;if(v.length!==4)return;const h=await hashPin(v);
+  if(h===C.pinHash){$('lock').style.display='none';$('lockPin').value='';}else{$('lockMsg').textContent='PINが違います';$('lockPin').value='';}}
+function forgotPin(){if(!confirm('PINを忘れた場合、保存した記録をすべて削除してロックを解除します。よろしいですか？'))return;if(!confirm('本当に削除しますか？'))return;
+  R=[];saveRecs();C.pinHash='';saveCfg();S=freshState();fillHead();upd();renderHist();renderPin();$('lock').style.display='none';toast('記録を削除しロックを解除しました');}
+function renderPin(){const w=$('pinBox');if(!w)return;
+  if(C.pinHash){w.innerHTML=`<div class="row"><span class="badge ok">設定済み</span></div><div class="row"><input type="password" id="pinCur" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="現在のPIN" autocomplete="off" style="max-width:160px"><button class="btn o s" onclick="pinOff()">ロックを解除する</button></div>`;}
+  else{w.innerHTML=`<div class="row"><input type="password" id="pinNew" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="新しいPIN 4桁" autocomplete="off"><input type="password" id="pinNew2" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="もう一度" autocomplete="off"></div><button class="btn p s w" onclick="pinOn()">PINロックを設定する</button>`;}}
+async function pinOn(){const a=$('pinNew').value,b=$('pinNew2').value;if(!/^\d{4}$/.test(a)){toast('数字4桁で入力してください');return;}if(a!==b){toast('2つのPINが一致しません');return;}
+  C.pinHash=await hashPin(a);saveCfg();renderPin();toast('PINロックを設定しました');}
+async function pinOff(){const h=await hashPin($('pinCur').value||'');if(h!==C.pinHash){toast('PINが違います');return;}C.pinHash='';saveCfg();renderPin();toast('PINロックを解除しました');}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)hiddenAt=Date.now();else if(C.pinHash&&hiddenAt&&Date.now()-hiddenAt>5*60*1000)showLock();});
+
+// ---------- 共有 ----------
+function renderShare(){const w=$('shareBox');const url=location.href.split('#')[0].split('?')[0];
+  if(!/^https?:/.test(url)){w.innerHTML=`<div class="msg info">このファイルをウェブに置くと、ここにQRコードとURLが表示され、ヘルパーのスマホで読み取って使えるようになります。</div>`;return;}
+  w.innerHTML=`<img class="qr" alt="QRコード" src="https://api.qrserver.com/v1/create-qr-code/?size=400x400&margin=8&data=${encodeURIComponent(url)}">
+    <div class="url">${esc(url)}</div>
+    <div class="actions"><button class="btn o" onclick="copyText('${esc(url)}','URLをコピーしました')">URLをコピー</button>
+    <button class="btn o" onclick="navigator.share?navigator.share({title:'通院介助 中抜け計算',url:'${esc(url)}'}).catch(()=>{}):copyText('${esc(url)}')">LINE等で送る</button></div>
+    <div class="note">QRコードを事業所に貼っておくと、ヘルパーは自分のスマホのカメラで読み取るだけで使えます。</div>`;}
+
+// ---------- 共通 ----------
+let tt;function toast(m){const t=$('toast');if(!t)return;t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),1800);}
+function goTab(n){document.querySelectorAll('.tab').forEach(e=>e.classList.toggle('on',e.id==='tab-'+n));document.querySelectorAll('nav.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===n));if(n==='hist')renderHist();if(n==='set')renderShare();window.scrollTo(0,0);}
+function init(){
+  $('setHelper').value=C.helper;$('setOffice').value=C.office;$('setYen').checked=!!C.showYen;$('setArea').value=C.area;$('setTaxi').checked=!!C.taxiCare;
+  $('setSur').checked=!!C.surnameOnly;$('setKeep').value=String(+C.keepDays||0);purgeOld(false);renderPin();showLock();
+  $('hsub').textContent=C.helper?C.helper+' さん':'';
+  $('setHelper').addEventListener('input',()=>{$('hsub').textContent=C.helper?C.helper+' さん':'';});
+  fillHead();upd();renderHist();
+  if('serviceWorker' in navigator&&/^https:/.test(location.href)){navigator.serviceWorker.register('sw.js').catch(()=>{});}
+}
+init();
+</script>
+</body>
+</html>
