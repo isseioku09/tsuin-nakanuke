@@ -41,6 +41,20 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--p);border-color:
 .btn.s{min-height:38px;font-size:14px;padding:0 12px;border-radius:9px}
 .btn.w{width:100%}
 .btn.big{min-height:60px;font-size:18px}
+.sbtn{width:100%;min-height:104px;border:0;border-radius:20px;font-family:inherit;font-weight:800;font-size:26px;line-height:1.15;color:#fff;background:var(--p);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;box-shadow:0 4px 0 rgba(0,0,0,.18)}
+.sbtn:active{transform:translateY(2px);box-shadow:0 2px 0 rgba(0,0,0,.18)}
+.sbtn small{font-size:13.5px;font-weight:600;opacity:.92}
+.sbtn.out{background:#d97706;color:#fff}
+.sbtn.start{background:var(--p)}
+.sstat{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 0 10px;font-size:15px;min-height:30px}
+.sstat b{font-size:17px}
+.sstat .tm{font-size:22px;font-weight:800;color:var(--p);font-variant-numeric:tabular-nums;white-space:nowrap}
+.sstat.out .tm{color:#b45309}
+.srow{display:flex;gap:8px;margin-top:10px}
+.srow .btn{flex:1;min-height:52px;font-size:15.5px}
+.hosp{background:#fff;border:2px solid var(--bd);color:var(--tx)}
+.hosp.on{background:#eff6ff;border-color:#2563eb;color:#1d4ed8}
+.lnk{background:none;border:0;color:var(--p);text-decoration:underline;font-size:14px;font-family:inherit;padding:8px 4px 0;cursor:pointer;display:block;margin:0 auto}
 .btn[disabled]{opacity:.45;pointer-events:none}
 .now{min-height:46px;min-width:46px;border-radius:10px;border:1.5px solid var(--p);background:var(--pl);color:var(--p);font-weight:700;font-size:14px;cursor:pointer;font-family:inherit;padding:0 8px;touch-action:manipulation}
 /* 行 */
@@ -137,9 +151,13 @@ nav.tabs button.on{color:var(--p);font-weight:700}
 <!-- ============ 計算 ============ -->
 <section id="tab-calc" class="tab on">
   <div class="card">
-    <button class="btn p w big" id="nextBtn" onclick="openSheet()">▶ 行動を記録する</button>
-    <div id="curBox"></div>
-    <div class="note" id="stampNote">押すたびに「今なにをしているか」を選ぶだけで、時刻が順番に入ります。あとから手で直せます。</div>
+    <div id="simpleBox"></div>
+    <div id="detailBox">
+      <button class="btn p w big" id="nextBtn" onclick="openSheet()">▶ 行動を記録する</button>
+      <div id="curBox"></div>
+      <div class="note" id="stampNote">押すたびに「今なにをしているか」を選ぶだけで、時刻が順番に入ります。あとから手で直せます。</div>
+    </div>
+    <button class="lnk" id="modeLnk" onclick="toggleSimple()"></button>
   </div>
 
   <div class="card">
@@ -200,6 +218,7 @@ nav.tabs button.on{color:var(--p);font-weight:700}
     <h2>算定の扱い</h2>
     <label class="chk"><input type="checkbox" id="setTaxi" onchange="C.taxiCare=this.checked;saveCfg()">タクシー・車に同乗している時間を算定に含める（行ごとに変更可）</label>
     <div class="note">記入例の書式では同乗時間は保険外になっています。事業所の方針に合わせてください。</div>
+    <label class="chk"><input type="checkbox" id="setSimple" onchange="C.simple=this.checked;saveCfg();renderTop()">かんたんモード（ボタン1つで「介助」と「待ち時間」を切り替えて記録）</label>
     <label class="chk"><input type="checkbox" id="setSur" onchange="C.surnameOnly=this.checked;saveCfg();fillHead()">利用者名は苗字だけで入力する（個人情報を減らす・推奨）</label>
     <label class="chk"><input type="checkbox" id="setYen" onchange="C.showYen=this.checked;saveCfg();renderRes()">単位数のほかに金額の目安（円）も表示する</label>
     <label class="l" style="margin-top:6px">地域区分（訪問介護の1単位あたり単価）</label>
@@ -252,7 +271,15 @@ nav.tabs button.on{color:var(--p);font-weight:700}
   <div class="card help">
     <h2>使い方</h2>
     <p>通院介助では、<b>ヘルパーが介助していない時間（待ち時間・診察中など）は「介護保険外時間（中抜け）」として算定時間から外します</b>。このアプリは「今なにをしているか」を順番に押していくだけで、算定時間・保険外時間と身体介護の区分を出し、事業所の記録表に転記できる報告文を作ります。</p>
-    <h3>記録のしかた（当日の流れ）</h3>
+    <h3>かんたんモード（ボタン1つ）</h3>
+    <ul>
+      <li>利用者宅で準備を始めたら「<b>▶ 開始</b>」。</li>
+      <li>病院に着いたら「<b>🏥 病院に着いた</b>」。ここからの記録に「院内」の印が付きます。</li>
+      <li>待合で待つ・診察に入るなど介助していない時間になったら「<b>⏸ 待ち時間に入る</b>」。呼ばれて介助を再開したら「<b>▶ 介助に戻る</b>」。この2つを交互に押すだけです。</li>
+      <li>病院を出るときに「<b>🏥 病院を出た</b>」。帰宅後の介助まで済んだら「<b>■ 終了</b>」。</li>
+      <li>内容の文字は自動で入ります（「外出準備・移動介助」「待ち時間・診察」など）。あとから記録の行で直せます。</li>
+    </ul>
+    <h3>行動を細かく選ぶ記録のしかた</h3>
     <ul>
       <li>利用者宅で準備を始めたら「行動を記録する」→「外出準備」を選ぶ。開始時刻が入ります。</li>
       <li>次の行動に移るたびに「行動を記録する」を押して選ぶ。前の行動は自動で終了し、次の行動が始まります。</li>
@@ -370,11 +397,12 @@ const PRESETS=[
 const ALLNAMES=[...new Set(PRESETS.flatMap(g=>g.items.map(i=>i.n)))];
 
 // ---------- 状態 ----------
-let C=Object.assign({helper:'',office:'トータルサポートいざなみ・ぷらす',showYen:false,area:'11.12',surnameOnly:true,keepDays:90,pinHash:'',taxiCare:true,dests:[]},JSON.parse(store.get(K_CFG)||'{}'));if(!C.office)C.office='トータルサポートいざなみ・ぷらす';
-function freshState(){return {date:today(),user:'',dest:'',rows:[],memo:'',editId:null};}
+let C=Object.assign({helper:'',office:'トータルサポートいざなみ・ぷらす',showYen:false,area:'11.12',surnameOnly:true,keepDays:90,pinHash:'',taxiCare:true,dests:[],simple:true},JSON.parse(store.get(K_CFG)||'{}'));if(!C.office)C.office='トータルサポートいざなみ・ぷらす';
+function freshState(){return {date:today(),user:'',dest:'',rows:[],memo:'',editId:null,hosp:false};}
 function newRow(p){return {n:p.n||'',s:'',e:'',k:p.k==='taxi'?(C.taxiCare?'care':'out'):(p.k||'care'),h:!!p.h};}
 let S=null;
 try{S=JSON.parse(store.get(K_DRAFT));}catch(e){}
+if(S&&typeof S==='object')S.hosp=!!S.hosp;
 if(!S||typeof S!=='object'||!Array.isArray(S.rows)){S=freshState();
   // 旧版（往路/復路）の下書きがあれば変換
   try{const o=JSON.parse(store.get(K_OLD_DRAFT));if(o&&Array.isArray(o.segs)){S=convertOld(o);store.del(K_OLD_DRAFT);}}catch(e){}}
@@ -454,7 +482,7 @@ function fillHead(){$("date").value=S.date||today();$("user").value=S.user||"";$
   $("destList").innerHTML=(C.dests||[]).map(d=>`<option value="${esc(d)}">`).join('');}
 function renderRows(){
   const w=$('rows');const r=calc(S);
-  if(!S.rows.length){w.innerHTML='<div class="note" style="text-align:center;padding:14px 0">まだ記録がありません。上の「行動を記録する」から始めてください。</div>';$('rowCount').textContent='';return;}
+  if(!S.rows.length){w.innerHTML='<div class="note" style="text-align:center;padding:14px 0">まだ記録がありません。上のボタンを押すと始まります。</div>';$('rowCount').textContent='';return;}
   $('rowCount').textContent=`${S.rows.length}行`;
   w.innerHTML=S.rows.map((x,i)=>{const c=r.rows[i];const bad=c.err;
     return `<div class="act ${x.k}">
@@ -502,8 +530,35 @@ function renderRes(){
   w.innerHTML=h;
 }
 function renderTop(){const last=S.rows[S.rows.length-1];const b=$('nextBtn');const c=$('curBox');
+  const simple=C.simple!==false;$('simpleBox').style.display=simple?'':'none';$('detailBox').style.display=simple?'none':'';
+  $('modeLnk').textContent=simple?'行動を細かく選んで記録したいときはこちら':'かんたんモード（ボタン1つ）に戻す';
+  if(simple){renderSimple();return;}
   if(last&&!last.e){b.textContent='▶ 次の行動へ';c.innerHTML=`<div class="cur"><span>記録中：<b>${esc(last.n||'（内容なし）')}</b> ${esc(last.s)}〜</span><button class="btn o s" onclick="finishLast()">■ 終了</button></div>`;}
   else{b.textContent=S.rows.length?'▶ 行動を記録する（続き）':'▶ 行動を記録する';c.innerHTML=S.rows.length?`<div class="cur"><span>最後の行動：<b>${esc(last.n)}</b> ${esc(last.s)}〜${esc(last.e)}</span></div>`:'';}}
+
+// ---------- かんたんモード（ボタン1つ） ----------
+function simpleName(k){if(k==='out')return S.hosp?'待ち時間・診察（院内）':'待ち時間（中抜け）';
+  if(S.hosp)return '院内介助（受付・移動・会計など）';return S.rows.some(r=>r.h)?'移動介助・帰宅後の介助':'外出準備・移動介助';}
+function elapsed(s){const [h,m]=s.split(':').map(Number);const d=new Date();const n=d.getHours()*60+d.getMinutes()-(h*60+m);return n<0?0:n;}
+function renderSimple(){const w=$('simpleBox');const last=S.rows[S.rows.length-1];const open=last&&!last.e;
+  let stat,btn;
+  if(!open){stat=S.rows.length?`<span>最後：<b>${esc(last.n)}</b> ${esc(last.s)}〜${esc(last.e)}</span>`:'<span>準備を始めたら下のボタンを押してください</span>';
+    btn=`<button class="sbtn start" onclick="simpleTap()">▶ ${S.rows.length?'再開（介助）':'開始'}<small>${S.rows.length?'もう一度介助を始めるとき':'外出準備・移動介助が始まったら'}</small></button>`;}
+  else if(last.k==='care'){stat=`<span>介助中：<b>${esc(last.n)}</b><br>${esc(last.s)}〜</span><span class="tm">${elapsed(last.s)}分</span>`;
+    btn=`<button class="sbtn out" onclick="simpleTap()">⏸ 待ち時間に入る<small>診察・検査・会計待ちなど、介助していない時間</small></button>`;}
+  else{stat=`<span>待ち時間（中抜け）：<b>${esc(last.n)}</b><br>${esc(last.s)}〜</span><span class="tm">${elapsed(last.s)}分</span>`;
+    btn=`<button class="sbtn start" onclick="simpleTap()">▶ 介助に戻る<small>呼ばれた・会計・移動など介助を再開したら</small></button>`;}
+  w.innerHTML=`<div class="sstat ${open&&last.k==='out'?'out':''}">${stat}</div>${btn}
+    <div class="srow"><button class="btn hosp ${S.hosp?'on':''}" onclick="toggleHosp()">${S.hosp?'🏥 病院を出た':'🏥 病院に着いた'}</button>${open?'<button class="btn o" onclick="finishLast()">■ 終了</button>':''}</div>
+    <div class="note">${S.hosp?'いま「病院の中」です。病院を出るときに「🏥 病院を出た」を押してください。':'病院に着いたら「🏥 病院に着いた」を押すと、院内の記録として残ります。'}内容はあとから直せます。</div>`;}
+function simpleTap(){const now=nowHM();const last=S.rows[S.rows.length-1];let k='care';
+  if(last&&!last.e){last.e=now;k=last.k==='care'?'out':'care';}
+  const r=newRow({n:simpleName(k),k});r.h=!!S.hosp;r.s=(last&&last.e)?last.e:now;S.rows.push(r);upd(true);toast(`${r.s} ${k==='care'?'介助':'待ち時間'}を開始`);}
+function toggleHosp(){S.hosp=!S.hosp;const now=nowHM();const last=S.rows[S.rows.length-1];
+  if(last&&!last.e){last.e=now;const r=newRow({n:simpleName(last.k),k:last.k});r.h=S.hosp;r.s=now;S.rows.push(r);}
+  upd(true);toast(S.hosp?'病院に着きました（ここから院内）':'病院を出ました');}
+function toggleSimple(){C.simple=C.simple===false;saveCfg();$('setSimple').checked=C.simple;renderTop();}
+setInterval(()=>{if(C.simple!==false&&document.getElementById('tab-calc').classList.contains('on'))renderSimple();},30000);
 
 // ---------- 行動の記録 ----------
 function openSheet(){const b=$('sheetBody');
@@ -631,7 +686,7 @@ function renderShare(){const w=$('shareBox');const url=location.href.split('#')[
 let tt;function toast(m){const t=$('toast');if(!t)return;t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),1800);}
 function goTab(n){document.querySelectorAll('.tab').forEach(e=>e.classList.toggle('on',e.id==='tab-'+n));document.querySelectorAll('nav.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===n));if(n==='hist')renderHist();if(n==='set')renderShare();window.scrollTo(0,0);}
 function init(){
-  $('setHelper').value=C.helper;$('setOffice').value=C.office;$('setYen').checked=!!C.showYen;$('setArea').value=C.area;$('setTaxi').checked=!!C.taxiCare;
+  $('setHelper').value=C.helper;$('setOffice').value=C.office;$('setSimple').checked=C.simple!==false;$('setYen').checked=!!C.showYen;$('setArea').value=C.area;$('setTaxi').checked=!!C.taxiCare;
   $('setSur').checked=!!C.surnameOnly;$('setKeep').value=String(+C.keepDays||0);purgeOld(false);renderPin();showLock();
   $('hsub').textContent=C.helper?C.helper+' さん':'';
   $('setHelper').addEventListener('input',()=>{$('hsub').textContent=C.helper?C.helper+' さん':'';});
